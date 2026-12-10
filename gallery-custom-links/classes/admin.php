@@ -93,7 +93,7 @@ class Meow_MGCL_Admin extends MeowKit_MGCL_Admin {
 
 	function apply_filter_attachment_fields_to_save( $post, $attachment ) {
 		if ( isset( $attachment['gallery_link_url'] ) )
-			update_post_meta( $post['ID'], '_gallery_link_url', esc_url_raw( $attachment['gallery_link_url'] ) );
+			update_post_meta( $post['ID'], '_gallery_link_url', $this->core->sanitize_url_for_db( $attachment['gallery_link_url'] ) );
 		if ( isset( $attachment['gallery_link_target'] ) ) {
 			// Whitelist validation to prevent XSS via POST manipulation
 			$target = in_array( $attachment['gallery_link_target'], array( '_self', '_blank' ), true )

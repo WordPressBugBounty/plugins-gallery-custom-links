@@ -75,6 +75,7 @@ class Meow_MGCL_Core
 	function init() {
 		// Part of the core, settings and stuff
 		$this->admin = new Meow_MGCL_Admin();
+		$this->admin->core = $this;
 
 		// Only for REST
 		if ( $this->is_rest ) {
@@ -334,9 +335,10 @@ class Meow_MGCL_Core
 	}
 
 	function sanitize_url( $url ) {
+		$url = $this->repair_relative_url( (string) $url );
 		$has_http_https = preg_match( '/^https?:\/\//', $url );
 		$escaped = esc_url( $url );
-		
+
 		// Remove the http:// or https:// if it was not there, so we can keep the URL relative
 		if ( !$has_http_https ) {
 			$escaped = str_replace( 'http://', '', $escaped );
@@ -344,6 +346,29 @@ class Meow_MGCL_Core
 		}
 
 		return $escaped;
+	}
+
+	// The same as sanitize_url(), for saving: esc_url_raw() turns a relative link such as
+	// "my-page" into "http://my-page", which broke every relative link saved since 2.x (wp.org
+	// "Add slug to current URL stopped working", 12-2026).
+	function sanitize_url_for_db( $url ) {
+		$url = trim( (string) $url );
+		$has_scheme = preg_match( '/^[a-z][a-z0-9+.-]*:/i', $url );
+		$escaped = esc_url_raw( $url );
+		if ( !$has_scheme ) {
+			$escaped = preg_replace( '/^https?:\/\//', '', $escaped );
+		}
+		return $escaped;
+	}
+
+	// Links saved by those versions are stored as "http://my-page": a host without a dot (and
+	// not localhost) can't be a real site, so it was a relative link, and it is served as one.
+	function repair_relative_url( $url ) {
+		if ( preg_match( '/^https?:\/\/([^\/?#:]+)(.*)$/i', $url, $m ) && strpos( $m[1], '.' ) === false
+			&& strtolower( $m[1] ) !== 'localhost' ) {
+			return $m[1] . $m[2];
+		}
+		return $url;
 	}
 
 	function is_current_page_url( $url ) {
@@ -374,7 +399,7 @@ class Meow_MGCL_Core
 	}
 
 	function meow_gallery_link_attributes( $link_attributes, $mediaId, $data ) {
-		$link = get_post_meta( $mediaId, '_gallery_link_url', true );
+		$link = $this->repair_relative_url( (string) get_post_meta( $mediaId, '_gallery_link_url', true ) );
 		$link = apply_filters( 'mgcl_link_url', $link, $mediaId );
 		$link = filter_var( $link, FILTER_SANITIZE_URL );
 		if ( !empty( $link ) ) {
@@ -557,7 +582,7 @@ class Meow_MGCL_Core
 		}
 		$link_settings = [];
 		foreach ( $ids as $media_id ) {
-			$link_url = get_post_meta( $media_id, '_gallery_link_url', true );
+			$link_url = $this->repair_relative_url( (string) get_post_meta( $media_id, '_gallery_link_url', true ) );
 			$link_url = apply_filters( 'mgcl_link_url', $link_url, $media_id );
 			$link_target = get_post_meta( $media_id, '_gallery_link_target', true );
 			$link_rel = get_post_meta( $media_id, '_gallery_link_rel', true );

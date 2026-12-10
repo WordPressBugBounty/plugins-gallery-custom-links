@@ -3,9 +3,9 @@ Contributors: TigrouMeow
 Tags: custom, links, gallery, gutenberg
 Donate link: https://www.patreon.com/meowapps
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.3.7
+Stable tag: 2.3.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,10 @@ Languages: English.
 Replace all the files. Nothing else to do.
 
 == Changelog ==
+
+= 2.3.8 (2026/12/10) =
+* Update: Synced the shared Meow Apps library and marked the plugin tested with WordPress 7.2.
+* Fix: Relative links like "my-page" are no longer saved as "http://my-page", and links already saved that way now open the right page.
 
 = 2.3.7 (2026/11/10) =
 * Update: Images without an ID now reuse a cached lookup for a day instead of querying the database on every page view.

@@ -4,8 +4,7 @@ if ( !class_exists( 'MeowKit_MGCL_Admin' ) ) {
 
   class MeowKit_MGCL_Admin {
     public static $loaded = false;
-    public static $version = '5.1';
-    public static $admin_version = '5.4';
+    public static $admin_version = '5.6';
     public static $network_license_modal_added = false;
     public static $network_license_plugins = [];
 
@@ -474,15 +473,18 @@ if ( !class_exists( 'MeowKit_MGCL_Admin' ) ) {
     /**
      * Tagged link to the store, so a click on "Get the Pro Version" shows up in the sale's
      * attribution (utm_* are saved on each order) instead of arriving as an anonymous visit.
+     * It opens the plugin's own page: on the homepage, 3 in 10 never found their plugin (2026-12).
      */
     public function pro_url( $medium ) {
       $slug = basename( dirname( $this->mainfile ) );
       $slug = preg_replace( '/-pro$/', '', $slug );
+      // The add-ons only have a store page.
+      $page = strpos( $slug, 'mwai-' ) === 0 ? 'products/' . $slug : $slug;
       return add_query_arg( [
         'utm_source'   => $slug,
         'utm_medium'   => $medium,
         'utm_campaign' => 'get-pro',
-      ], 'https://meowapps.com/' );
+      ], 'https://meowapps.com/' . $page . '/' );
     }
 
     public function nice_name_from_file( $file ) {
@@ -894,7 +896,11 @@ if ( !class_exists( 'MeowKit_MGCL_Admin' ) ) {
         'upload_max_filesize' => (string) ini_get( 'upload_max_filesize' ),
         'post_max_size' => (string) ini_get( 'post_max_size' ),
         'max_input_vars' => (string) ini_get( 'max_input_vars' ),
-        'https' => is_ssl(),
+        // The site's own address decides, not this request: behind a proxy or Cloudflare, is_ssl() can be
+        // false on a site every visitor reaches over HTTPS.
+        'https' => is_ssl() || 0 === strpos( home_url(), 'https://' ),
+        // A site on this computer (localhost, .local, .test...): no HTTPS there is normal, not a problem.
+        'local' => $this->is_local_site(),
         'multisite' => is_multisite(),
         'debug' => defined( 'WP_DEBUG' ) && WP_DEBUG,
         'debug_display' => defined( 'WP_DEBUG' ) && WP_DEBUG && ( !defined( 'WP_DEBUG_DISPLAY' ) || WP_DEBUG_DISPLAY ),
@@ -910,6 +916,15 @@ if ( !class_exists( 'MeowKit_MGCL_Admin' ) ) {
         'timezone' => wp_timezone_string(),
         'plugins' => $active,
       ];
+    }
+
+    private function is_local_site() {
+      $host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+      if ( in_array( $host, [ 'localhost', '127.0.0.1', '::1' ], true ) || filter_var( $host, FILTER_VALIDATE_IP ) ) {
+        return true;
+      }
+      return (bool) preg_match( '/\.(local|test|localhost|lan|internal)$/', $host )
+        || ( function_exists( 'wp_get_environment_type' ) && 'local' === wp_get_environment_type() );
     }
 
     private function cron_overdue_minutes() {
@@ -964,7 +979,7 @@ if ( !class_exists( 'MeowKit_MGCL_Admin' ) ) {
       return sprintf(
         // translators: %1$s is the version of the interface; %2$s is a file path.
         __( 'Thanks for using <a href="https://meowapps.com">Meow Apps</a>! This is the Meow Admin %1$s <br /><i>Loaded from %2$s </i>', 'gallery-custom-links' ),
-        MeowKit_MGCL_Admin::$version,
+        MeowKit_MGCL_Admin::$admin_version,
         __FILE__
       );
     }

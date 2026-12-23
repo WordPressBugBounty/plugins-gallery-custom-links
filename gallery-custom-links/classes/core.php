@@ -267,17 +267,29 @@ class Meow_MGCL_Core
 		// as the inside of an HTML comment, now outside of it: stored XSS (Wordfence, 2026-10). Any
 		// literal placeholder in the page is masked before parsing and unmasked in the final HTML.
 		$mask = '___mgcl' . wp_generate_password( 12, false ) . '___';
+		$scripts = array();
 		if ( $this->parsingEngine === 'HtmlDomParser' ) {
 			$html = new KubAT\PhpSimple\HtmlDomParser();
 			$html = $html->str_get_html( str_replace( '___noise___', $mask, $buffer ), true, true, DEFAULT_TARGET_CHARSET, false );
 		}
 		else {
+			// DiDom turns the accents into HTML entities, which are not decoded inside a script: "München"
+			// became "M&uuml;nchen" in the JSON-LD (2026-12). The scripts are set aside, then put back.
+			$withoutScripts = preg_replace_callback( '#(<(script|style)\b[^>]*>)(.*?)(</\2\s*>)#is',
+				function( $matches ) use ( &$scripts, $mask ) {
+					$scripts[] = $matches[3];
+					return $matches[1] . $mask . ( count( $scripts ) - 1 ) . '_' . $matches[4];
+				}, $buffer );
+			if ( $withoutScripts === null ) {
+				$scripts = array();
+				$withoutScripts = $buffer;
+			}
 			$html = new DiDom\Document();
 			$html->preserveWhiteSpace();
 			if ( defined( 'LIBXML_HTML_NOIMPLIED' ) && defined( 'LIBXML_HTML_NODEFDTD' ) )
-				$html->loadHtml( (string)$buffer, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD );
+				$html->loadHtml( (string)$withoutScripts, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD );
 			else
-				$html->loadHtml( (string)$buffer, 0 );
+				$html->loadHtml( (string)$withoutScripts, 0 );
 		}
 
 		if ( empty( $html ) || is_bool( $html ) ) {
@@ -309,6 +321,9 @@ class Meow_MGCL_Core
 			}
 		}
 		$finalHtml = $this->parsingEngine === 'HtmlDomParser' ? $html : $html->html();
+		foreach ( $hasChanges ? $scripts : array() as $index => $script ) {
+			$finalHtml = str_replace( $mask . $index . '_', $script, $finalHtml );
+		}
 		$finalHtml = $hasChanges ? str_replace( $mask, '___noise___', (string)$finalHtml ) : $buffer;
 		return $this->add_report( $finalHtml,
 			$scanned . ' images scanned, ' . $linked . ' linked (' . $this->parsingEngine . ').' );

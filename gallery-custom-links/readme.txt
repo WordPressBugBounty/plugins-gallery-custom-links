@@ -5,7 +5,7 @@ Donate link: https://www.patreon.com/meowapps
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.3.8
+Stable tag: 2.3.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,9 @@ Languages: English.
 Replace all the files. Nothing else to do.
 
 == Changelog ==
+
+= 2.3.9 (2026/12/23) =
+* Fix: Keep accented characters intact inside scripts when using the DiDom engine.
 
 = 2.3.8 (2026/12/10) =
 * Update: Synced the shared Meow Apps library and marked the plugin tested with WordPress 7.2.
